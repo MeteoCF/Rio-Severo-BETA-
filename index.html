@@ -946,4 +946,130 @@ const agua=[[0x2c7fa8,2,2],[0x1f6f99,160,60]].map(([cor,u,v])=>{const t=new T.Ca
   const app = initializeApp(firebaseConfig);
   const analytics = getAnalytics(app);
   </script>
+  <script>
+(() => {
+  const TIMEOUT_MS = 5000;
+  const HEARTBEAT_MS = 2000;
+
+  const players = new Map(); // id -> { mesh, lastSeen }
+  let localId = null;
+  let heartbeatTimer = null;
+  let sweepTimer = null;
+  let transport = null;
+
+  function removePlayerMesh(id) {
+    const entry = players.get(id);
+    if (!entry) return;
+    if (entry.mesh && window.scene && typeof window.scene.remove === "function") {
+      window.scene.remove(entry.mesh);
+    }
+    players.delete(id);
+    updateOnlineCounter();
+  }
+
+  function updateOnlineCounter() {
+    const el = document.getElementById("onlineCount");
+    if (el) el.textContent = String(players.size);
+  }
+
+  function sendPayload(payload, useBeacon = false) {
+    if (!transport) return;
+
+    if (transport.type === "socket" && transport.socket) {
+      transport.socket.emit(payload.event, payload);
+      return;
+    }
+
+    if (transport.type === "http" && transport.url) {
+      const body = JSON.stringify(payload);
+      if (useBeacon && navigator.sendBeacon) {
+        navigator.sendBeacon(transport.url, new Blob([body], { type: "application/json" }));
+      } else {
+        fetch(transport.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          keepalive: true
+        }).catch(() => {});
+      }
+    }
+  }
+
+  function touchPlayer(id, mesh = null, timestamp = Date.now()) {
+    if (!id) return;
+    const current = players.get(id) || { mesh: null, lastSeen: timestamp };
+    if (mesh) current.mesh = mesh;
+    current.lastSeen = timestamp;
+    players.set(id, current);
+    updateOnlineCounter();
+  }
+
+  function disconnectLocal(useBeacon = false) {
+    if (!localId) return;
+    const id = localId;
+    localId = null;
+
+    clearInterval(heartbeatTimer);
+    clearInterval(sweepTimer);
+    heartbeatTimer = null;
+    sweepTimer = null;
+
+    sendPayload({ event: "player:disconnect", id, ts: Date.now() }, useBeacon);
+    removePlayerMesh(id);
+  }
+
+  function onPageExit() {
+    disconnectLocal(true);
+  }
+
+  window.RioSeveroPresence = {
+    connect(id, mesh, config = {}) {
+      localId = id;
+      transport = config.transport || null;
+      touchPlayer(id, mesh, Date.now());
+
+      sendPayload({ event: "player:connect", id, ts: Date.now() }, false);
+
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => {
+        if (!localId) return;
+        const now = Date.now();
+        touchPlayer(localId, mesh, now);
+        sendPayload({ event: "player:heartbeat", id: localId, ts: now }, false);
+      }, HEARTBEAT_MS);
+
+      clearInterval(sweepTimer);
+      sweepTimer = setInterval(() => {
+        const now = Date.now();
+        for (const [playerId, data] of players.entries()) {
+          if (playerId === localId) continue;
+          if (now - data.lastSeen >= TIMEOUT_MS) {
+            removePlayerMesh(playerId);
+            sendPayload({ event: "player:timeout", id: playerId, ts: now }, false);
+          }
+        }
+      }, 1000);
+
+      window.removeEventListener("pagehide", onPageExit);
+      window.removeEventListener("beforeunload", onPageExit);
+      window.addEventListener("pagehide", onPageExit);
+      window.addEventListener("beforeunload", onPageExit);
+    },
+
+    onRemoteUpdate(id, mesh, ts = Date.now()) {
+      if (!id || id === localId) return;
+      touchPlayer(id, mesh, ts);
+    },
+
+    onRemoteDisconnect(id) {
+      removePlayerMesh(id);
+    },
+
+    disconnect() {
+      disconnectLocal(false);
+    }
+  };
+})();
+</script>
+
 </body></html>
