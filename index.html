@@ -922,4 +922,28 @@ d.append(c)}return d}})();
 const agua=[[0x2c7fa8,2,2],[0x1f6f99,160,60]].map(([cor,u,v])=>{const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(u,v);const m=mat(cor);m.map=t;m.needsUpdate=true;return t});
 (function f(ms){requestAnimationFrame(f);for(const t of agua)t.offset.set(Math.sin(ms/900)*.08,ms/5000%1)})(0)})();
 </script>
+  <script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyCW-whzF5qAk3xrWhsQJqKKvDOl55mDRqo",
+    authDomain: "rio-severo-beta.firebaseapp.com",
+    databaseURL: "https://rio-severo-beta-default-rtdb.firebaseio.com",
+    projectId: "rio-severo-beta",
+    storageBucket: "rio-severo-beta.firebasestorage.app",
+    messagingSenderId: "871833751434",
+    appId: "1:871833751434:web:3479f762956ce3eb53c273",
+    measurementId: "G-SPLNBY6TBW"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+  </script>
 </body></html>
