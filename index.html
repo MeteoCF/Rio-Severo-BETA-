@@ -513,11 +513,11 @@ const FIREBASE={apiKey:'AIzaSyCW-whzF5qAk3xrWhsQJqKKvDOl55mDRqo',authDomain:'rio
 const script=u=>new Promise((ok,erro)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=erro;document.head.appendChild(s)});
 let db=null;async function carrega(){if(db)return;if(!window.firebase){const b='https://www.gstatic.com/firebasejs/13.5.1/firebase-';await script(b+'app-compat.js');await script(b+'database-compat.js')}firebase.initializeApp(FIREBASE);db=firebase.database()}
 let tentando=false,eu_=null,climaRef=null,jogadores=null;
-const UID=Math.random().toString(36).slice(2);
+const UID=(()=>{try{let v=localStorage.getItem('rioId');if(!v)localStorage.setItem('rioId',v=Math.random().toString(36).slice(2));return v}catch(e){return Math.random().toString(36).slice(2)}})();
 async function contar(){const bts=[...ini.querySelectorAll('button')].slice(0,5);try{await carrega();await Promise.all(bts.map(async(b,i)=>{const s=await db.ref('rooms/s'+(i+1)+'/p').once('value');b.textContent='Servidor '+(i+1)+' · '+s.numChildren()+'/10'}))}catch(e){say('Não foi possível consultar os servidores')}}
 const limpo=o=>JSON.parse(JSON.stringify(o));
 // marca presença; o Firebase apaga sozinho se a conexão cair
-function entrar(){if(!jogadores||eu_||document.hidden)return;eu_=jogadores.push();eu_.onDisconnect().remove();eu_.set({n:nome,x:0,z:0,menu:1,s:++seq})}
+function entrar(){if(!jogadores||eu_||document.hidden)return;eu_=jogadores.push();eu_.onDisconnect().remove();eu_.set({n:nome,x:0,z:0,menu:1,uid:UID,s:++seq})}
 function sair(){if(!eu_)return;eu_.onDisconnect().cancel();eu_.remove();eu_=null}
 async function conectar(n,civil,pic){if(tentando||sala)return;tentando=true;say('Conectando...');
 try{await carrega();const base=db.ref('rooms/s'+n);const atual=await Promise.race([base.child('p').once('value'),new Promise((_,no)=>setTimeout(no,15000))]);
@@ -533,13 +533,13 @@ document.addEventListener('visibilitychange',()=>document.hidden?sair():entrar()
 // fantasma: quem fica 5 s sem dar sinal é apagado; só aparece quem está enviando
 let todos={},seq=0,antes_=Date.now();const visto=new Map();
 function atualiza(){const meu=eu_&&eu_.key,agora=Date.now(),vivos=meu?[meu]:[];
-for(const k in todos){if(k===meu)continue;let v=visto.get(k);if(!v)visto.set(k,v={s:todos[k].s,t:agora,ok:false});else if(v.s!==todos[k].s){v.s=todos[k].s;v.t=agora;v.ok=true}
+for(const k in todos){if(k===meu)continue;if(todos[k].uid===UID&&meu){if(k<meu){jogadores.child(k).remove();some(k);continue}sair();say('O jogo foi aberto de novo neste celular');return}let v=visto.get(k);if(!v)visto.set(k,v={s:todos[k].s,t:agora,ok:false});else if(v.s!==todos[k].s){v.s=todos[k].s;v.t=agora;v.ok=true}
 if(agora-v.t>5000){jogadores.child(k).remove();some(k);v.ok=false}else if(v.ok){vivos.push(k);todos[k].menu?some(k):mostra(k,todos[k])}}
 for(const k of[...outros.keys()])if(!vivos.includes(k))some(k);
 // quem está há mais tempo cuida do clima; se sair, o próximo assume sozinho
 convidado=vivos.sort()[0]!==meu}
 setInterval(()=>{const agora=Date.now();if(agora-antes_>2000)for(const v of visto.values())v.t=agora;antes_=agora;if(!eu_)return;
-eu_.set(limpo(jogando?{...eu(),s:++seq}:{n:nome,x:0,z:0,menu:1,s:++seq}));atualiza();
+eu_.set(limpo(jogando?{...eu(),s:++seq}:{n:nome,x:0,z:0,menu:1,uid:UID,s:++seq}));atualiza();
 if(jogando&&!convidado&&(tempoSala-=.2)<=0){tempoSala=1;climaRef.set(JSON.stringify(clima()))}},200);
 const eu=()=>{const q=me();return{uid:UID,zp:window.zapMsg,pt:window.pontos,n:nome,x:q.x,y:q.y,z:q.z,h:foot?man.rotation.y:head,f:foot,c:cidadao}};
 function some(k){const o=outros.get(k);if(o){scene.remove(o.g);outros.delete(k)}}
@@ -551,7 +551,7 @@ c.g.position.x=e.x;c.g.position.z=e.z;Object.assign(c,{gr:e.gr,a:e.a,forca:e.f,t
 for(let i=clouds.length-1;i>=0;i--)if(clouds[i].type==2&&!w.s.some(e=>e.id==clouds[i].id)){scene.remove(clouds[i].g);clouds.splice(i,1)}}
 function recebe(m){if(m.w)aplica(m.w);const vivos=new Set(Object.keys(m.j));for(const k of vivos)mostra(k,m.j[k]);for(const k of[...outros.keys()])if(!vivos.has(k))some(k)}
 function mp(dt){if(!sala||!jogando)return;for(const o of outros.values()){const f=Math.min(1,dt*10);o.g.position.x+=(o.d.x-o.g.position.x)*f;o.g.position.y+=(o.d.y-o.g.position.y)*f;o.g.position.z+=(o.d.z-o.g.position.z)*f;o.g.rotation.y=o.d.h}
-etiqueta.textContent='Servidor '+sala+' · '+(outros.size+1)+' online'}
+etiqueta.textContent='Servidor '+sala+' · '+(outros.size+1)+' online · v3'}
 const grade=new Map();for(const s of solids){const k=(s[0]/40|0)+','+(s[1]/40|0);(grade.get(k)||grade.set(k,[]).get(k)).push(s)}
 function bate(x,z,r){const i=x/40|0,j=z/40|0;for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const l=grade.get(a+','+b);if(l&&l.some(s=>Math.hypot(x-s[0],z-s[1])<s[2]+r))return true}return false}
 let leve=false;try{leve=localStorage.getItem('antilag')=='1'}catch(e){}
@@ -1046,5 +1046,9 @@ if(!verde||c.a*c.mat<.4){if(c.cv)c.cv.visible=false;if(c.cortina)for(const m of 
 for(const m of c.big){const u=m.u;if(u&&!u.verde){u.verde=true;u.fundo.value.y*=1.1}}
 if(c.linha){if(c.cortina)for(const m of c.cortina.children)m.material.color.setHex(0x9dffb4)}
 else{if(!c.cv){c.cv=new T.Mesh(geo,mv);c.g.add(c.cv)}const r=(c.big[0]?215*c.big[0].scale.x:200)*.55;c.cv.scale.set(r,1,r);c.cv.position.set(-wx*r*.5,40,-wz*r*.5);c.cv.visible=true}}},500)})();
+</script>
+<script>
+// botão para sair do servidor de verdade
+(()=>{const b=document.createElement('button');b.textContent='🚪 Sair do servidor';b.style.display='none';$('right').appendChild(b);b.onclick=()=>{sair();setTimeout(()=>location.reload(),300)};setInterval(()=>b.style.display=sala?'':'none',500)})();
 </script>
 </body></html>
